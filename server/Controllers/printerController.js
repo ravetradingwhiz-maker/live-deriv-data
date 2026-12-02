@@ -1,4 +1,29 @@
 const createError = require('http-errors');
+const Subscription = require('../Models/Subscription');
+const { tiersForProduct } = require('../config/tiers');
+
+/**
+ * Which subscriptions include Printer.
+ *
+ * Read from the tier table rather than written out, so a tier added to a
+ * product here cannot be forgotten there. Both sites that sell access to a
+ * bot get it; NYX EA, which sells a file, does not.
+ */
+const PRINTER_TIERS = [...tiersForProduct('nexora'), ...tiersForProduct('quantumsyn')];
+
+/**
+ * Opens Printer to anybody signed in, for testing it as a normal user.
+ *
+ * Off unless PRINTER_OPEN is set. It exists because the alternative while
+ * testing is deleting the gate and remembering to put it back, and the gate
+ * is the only thing standing between these endpoints and the open internet:
+ * they take a trading token and place real orders.
+ *
+ * Read per request rather than captured at boot, so turning it off is a
+ * restart of the process and not a redeploy — and so leaving it on is
+ * visible in the environment rather than buried in a build.
+ */
+const isOpen = () => String(process.env.PRINTER_OPEN || '').trim() === '1';
 const Admin = require('../Models/Admin');
 const PrinterSession = require('../Models/PrinterSession');
 const { encryptToken, decryptToken } = require('../Services/printerCrypto');
@@ -8,22 +33,68 @@ const { hourKeyNow } = require('../Services/printerEngine');
 const normalizeLoginid = v => String(v || '').trim().toUpperCase();
 
 /**
- * Every printer route is admin-gated server-side. The rest of /api/admin trusts
- * the frontend to hide itself; that is not good enough here, because these
+ * Every printer route is gated server-side. The rest of /api/admin trusts the
+ * frontend to hide itself; that is not good enough here, because these
  * endpoints accept a trading token and move real money.
+ *
+ * Two ways through: an admin, or a live subscription to a product that
+ * includes Printer. It was admin-only while it was a tool; it is sold now, and
+ * a paying customer who could see the panel but got a 403 from every call
+ * would be the worst of both.
  *
  * Accepts the caller's full loginid list (same contract as /api/admin/check) and
  * keys the session on whichever one is allow-listed, so switching Deriv accounts
  * in the UI never orphans a running session.
  */
+/**
+ * Which loginid a session belongs to, for anyone who is not an admin.
+ *
+ * Sorted rather than first-seen. The browser sends every loginid on the
+ * account, and nothing promises that list arrives in the same order twice
+ * — a different device, a fresh login, a changed answer from Deriv. Keyed
+ * on whichever happened to be first, the same person could start a session
+ * under one id and be looked up under another: no session on screen while
+ * one is still trading, and a second one started on top of it.
+ *
+ * Sorting makes the key a property of the account rather than of the
+ * request that asked about it. Admins are unaffected: theirs is the loginid
+ * that matched the allow-list, which was already stable.
+ */
+const sessionKey = loginids => [...loginids].sort()[0];
+
 const requireAdmin = async req => {
     const raw = req.body?.loginids || req.query?.loginids || req.get('x-admin-loginid') || '';
     const loginids = String(raw).split(',').map(normalizeLoginid).filter(Boolean);
     if (!loginids.length) throw createError(400, 'loginids is required');
 
     const admin = await Admin.findOne({ loginid: { $in: loginids } });
-    if (!admin) throw createError(403, 'Not an admin account');
-    return admin.loginid;
+    if (admin) return admin.loginid;
+
+    /* Testing. Anybody signed in, on their own session, keyed like a
+       customer’s. */
+    if (isOpen()) return sessionKey(loginids);
+
+    /*
+     * A paying customer, otherwise.
+     *
+     * Printer used to be an admin tool, and the gate said so. It is sold now,
+     * so a subscription opens it too — but only one for a product that
+     * includes it, which is why the tier is checked and not merely the
+     * presence of a row. Someone holding a NYX EA licence has not bought
+     * this.
+     *
+     * The session is keyed the same way an admin’s is, so each customer gets
+     * their own and nobody can see or stop anybody else’s.
+     */
+    const sub = await Subscription.findOne({
+        loginids: { $in: loginids },
+        status: 'active',
+        expiresAt: { $gt: new Date() },
+        tier: { $in: PRINTER_TIERS },
+    });
+    if (!sub) throw createError(403, 'Printer needs an active subscription');
+
+    return sessionKey(loginids);
 };
 
 /**

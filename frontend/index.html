@@ -36,6 +36,58 @@
                 } catch (e) {}
             })();
         </script>
+        <!--
+            Raises the bar on casual inspection: the right-click menu, the
+            devtools shortcuts, view-source and save-page.
+
+            It is a deterrent, not a control. The bundle is sent to the
+            browser to run, so it can always be read — with scripting off,
+            through view-source:, by opening devtools before navigating, or
+            with curl. Nothing that must stay secret can live here; that is
+            the server's job.
+
+            The context menu is left alone inside a field, so copy and paste
+            still work where somebody has to paste an API token.
+        -->
+        <script>
+            (function () {
+                var inField = function (el) {
+                    if (!el || !el.tagName) return false;
+                    var t = el.tagName.toLowerCase();
+                    return t === 'input' || t === 'textarea' || el.isContentEditable === true;
+                };
+
+                document.addEventListener(
+                    'contextmenu',
+                    function (e) {
+                        if (inField(e.target)) return;
+                        e.preventDefault();
+                    },
+                    true
+                );
+
+                document.addEventListener(
+                    'keydown',
+                    function (e) {
+                        var k = (e.key || '').toLowerCase();
+                        var mod = e.ctrlKey || e.metaKey;
+                        var hit =
+                            /* F12 */
+                            k === 'f12' ||
+                            /* Chrome and Firefox: Ctrl/Cmd+Shift+I, J, C, K */
+                            (mod && e.shiftKey && (k === 'i' || k === 'j' || k === 'c' || k === 'k')) ||
+                            /* macOS: Cmd+Option+I, J, C */
+                            (e.metaKey && e.altKey && (k === 'i' || k === 'j' || k === 'c')) ||
+                            /* View source, and save page */
+                            (mod && !e.shiftKey && (k === 'u' || k === 's'));
+                        if (!hit) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                    },
+                    true
+                );
+            })();
+        </script>
         <link rel="icon" type="image/png" href="/favicon.png" />
         <link rel="apple-touch-icon" href="/icon-192.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
