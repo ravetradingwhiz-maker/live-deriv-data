@@ -54,28 +54,25 @@ const FeedbackCarousel = () => {
             {current && (
                 <section
                     aria-label='Feedback from other traders'
-                    className='flex items-start gap-4 rounded-2xl border border-line bg-ink-800 px-4 py-3.5 sm:px-5'
+                    className='rounded-2xl border border-line bg-ink-800 px-4 py-4 sm:px-5'
                     onMouseEnter={() => setPaused(true)}
                     onMouseLeave={() => setPaused(false)}
                     onFocusCapture={() => setPaused(true)}
                     onBlurCapture={() => setPaused(false)}
                 >
-                    <span className='mt-0.5 shrink-0'>
-                        <Stars rating={current.rating} />
-                    </span>
-
                     {/* Keyed on the id so React swaps the node and the fade
                         restarts; without the key the text would change inside
-                        a element that never re-enters. */}
-                    <p
-                        key={current.id}
-                        className='feedback-fade min-w-0 flex-1 text-sm leading-relaxed text-slate-300'
-                    >
-                        {current.body}
-                    </p>
+                        an element that never re-enters. */}
+                    <div key={current.id} className='feedback-fade'>
+                        <p className='text-sm font-bold text-white'>{current.nickname}</p>
+                        <span className='mt-1 block'>
+                            <Stars rating={current.rating} size={14} />
+                        </span>
+                        <p className='mt-2.5 max-w-[65ch] text-sm leading-relaxed text-slate-300'>{current.body}</p>
+                    </div>
 
                     {items.length > 1 && (
-                        <span className='mt-1.5 hidden shrink-0 items-center gap-1.5 sm:flex'>
+                        <span className='mt-3 flex items-center gap-1.5'>
                             {items.map((item, i) => (
                                 <button
                                     key={item.id}

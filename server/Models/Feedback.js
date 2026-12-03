@@ -10,12 +10,17 @@ const mongoose = require('mongoose');
  * leave true.
  *
  * `loginid` is kept so a submission can be traced and so one account cannot
- * flood the carousel, but it is never sent to the dashboard: the public feed
- * carries the rating and the words and nothing that identifies who wrote them.
+ * flood the carousel, but it is never sent to the dashboard. The public feed
+ * carries the nickname, the rating and the words — a nickname is a name
+ * somebody chose to be known by, where a loginid is an account number.
  */
 const FeedbackSchema = new mongoose.Schema(
     {
         loginid: { type: String, required: true, index: true },
+        /* The display name as it was when the feedback was left.
+           Denormalised on purpose: a later nickname change should not silently
+           rewrite words somebody already approved under the old name. */
+        nickname: { type: String, trim: true, maxlength: 20, default: null },
         rating: { type: Number, required: true, min: 1, max: 5 },
         body: { type: String, required: true, trim: true, maxlength: 500 },
         status: {

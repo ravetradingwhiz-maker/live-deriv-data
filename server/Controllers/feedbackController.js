@@ -1,4 +1,5 @@
 const Feedback = require('../Models/Feedback');
+const Profile = require('../Models/Profile');
 
 /** Rating must be a whole 1–5; anything else is a client bug or a probe. */
 const parseRating = value => {
@@ -20,10 +21,17 @@ exports.listApproved = async (req, res) => {
         const items = await Feedback.find({ status: 'approved' })
             .sort({ createdAt: -1 })
             .limit(20)
-            .select('rating body')
+            .select('rating body nickname')
             .lean();
 
-        return res.json({ items: items.map(i => ({ id: String(i._id), rating: i.rating, body: i.body })) });
+        return res.json({
+            items: items.map(i => ({
+                id: String(i._id),
+                nickname: i.nickname || 'Trader',
+                rating: i.rating,
+                body: i.body,
+            })),
+        });
     } catch (error) {
         console.error('feedback list error:', error.message || error);
         return res.status(500).json({ message: 'Could not load feedback.' });
@@ -66,7 +74,16 @@ exports.submit = async (req, res) => {
             return res.status(200).json({ ok: true, pending: true });
         }
 
-        await Feedback.create({ loginid, rating: score, body: text });
+        /* Resolved here rather than taken from the client: a name the browser
+           sends is a name anyone can set to whatever they like. */
+        const profile = await Profile.findOne({ loginids: loginid }).select('nickname').lean();
+
+        await Feedback.create({
+            loginid,
+            nickname: profile?.nickname || null,
+            rating: score,
+            body: text,
+        });
         return res.status(201).json({ ok: true, pending: true });
     } catch (error) {
         console.error('feedback submit error:', error.message || error);
@@ -89,6 +106,7 @@ exports.listAll = async (req, res) => {
             items: items.map(i => ({
                 id: String(i._id),
                 loginid: i.loginid,
+                nickname: i.nickname,
                 rating: i.rating,
                 body: i.body,
                 status: i.status,

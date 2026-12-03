@@ -12,12 +12,13 @@ const json = async (res: Response) => {
 /**
  * One approved piece of feedback, as the dashboard sees it.
  *
- * There is no author field, and that is deliberate rather than an omission:
- * the carousel shows the words and the rating, so the server never sends who
- * wrote them.
+ * The nickname is a display name somebody chose; the loginid behind it never
+ * leaves the server.
  */
 export interface Feedback {
     id: string;
+    /** The name they chose to be known by. Never the loginid. */
+    nickname: string;
     rating: number;
     body: string;
 }

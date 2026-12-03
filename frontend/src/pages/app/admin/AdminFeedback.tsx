@@ -114,6 +114,7 @@ const AdminFeedback = () => {
                     {items.map(item => (
                         <li key={item.id} className='rounded-xl border border-line bg-ink-800 p-3.5 sm:p-4'>
                             <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+                                <span className='text-xs font-bold text-white'>{item.nickname || 'Trader'}</span>
                                 <Stars rating={item.rating} size={14} />
                                 <span className='text-[11px] tabular-nums text-slate-500'>{item.loginid}</span>
                                 <span className='text-[11px] text-slate-600'>
