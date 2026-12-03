@@ -4,6 +4,7 @@ import { useAdminOptional } from '@/context/AdminContext';
 import useAccountGrowth from '@/hooks/useAccountGrowth';
 import useGrowthReward, { DEFAULT_THRESHOLD } from '@/hooks/useGrowthReward';
 import DashboardHero from '@/components/dashboard/DashboardHero';
+import FeedbackCarousel from '@/components/dashboard/FeedbackCarousel';
 import StatCard from '@/components/dashboard/StatCard';
 import SectionCard from '@/components/dashboard/SectionCard';
 import PerformanceChart from '@/components/dashboard/PerformanceChart';
@@ -72,6 +73,10 @@ const Dashboard = () => {
     return (
         <div className='space-y-4 sm:space-y-6'>
             <DashboardHero reward={showChallenge ? reward : undefined} />
+
+            {/* Straight under the welcome card. Renders nothing until an
+                admin has approved something. */}
+            <FeedbackCarousel />
 
             {error && (
                 <p className='rounded-xl border border-rose-900/60 bg-rose-950/30 px-4 py-3 text-sm text-rose-300'>

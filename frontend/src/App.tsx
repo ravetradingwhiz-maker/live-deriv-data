@@ -20,6 +20,7 @@ import AdminMarkupOverview from '@/pages/app/admin/AdminMarkupOverview';
 import AdminTokens from '@/pages/app/admin/AdminTokens';
 import AdminSitesConfig from '@/pages/app/admin/AdminSitesConfig';
 import AdminSettings from '@/pages/app/admin/AdminSettings';
+import AdminFeedback from '@/pages/app/admin/AdminFeedback';
 import { useAppearance } from '@/hooks/useAppearance';
 import AdminSubscriptions from '@/pages/app/admin/AdminSubscriptions';
 import AdminPayments from '@/pages/app/admin/AdminPayments';
@@ -100,6 +101,7 @@ const AppBody = () => {
                 <Route path='admin/tokens' element={<AdminRoute><AdminTokens /></AdminRoute>} />
                 <Route path='admin/sites-config' element={<AdminRoute><AdminSitesConfig /></AdminRoute>} />
                 <Route path='admin/settings' element={<AdminRoute><AdminSettings /></AdminRoute>} />
+                <Route path='admin/feedback' element={<AdminRoute><AdminFeedback /></AdminRoute>} />
                 <Route path='admin/subscriptions' element={<AdminRoute><AdminSubscriptions /></AdminRoute>} />
                 <Route path='admin/payments' element={<AdminRoute><AdminPayments /></AdminRoute>} />
                 <Route path='admin/pricing' element={<AdminRoute><AdminPricing /></AdminRoute>} />

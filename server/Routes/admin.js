@@ -2,6 +2,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const adminController = require('../Controllers/adminController');
 const settingsController = require('../Controllers/settingsController');
+const feedbackController = require('../Controllers/feedbackController');
 const { requireAdminToken } = require('../Middlewares/adminToken');
 
 const router = express.Router();
@@ -47,6 +48,12 @@ router.get('/markup', markupLimiter, adminController.markup);
 
 // Pricing
 router.get('/pricing', adminController.getPricing);
+
+// ── Feedback moderation ──────────────────────────────────────────────────
+// Nothing reaches the dashboard until one of these approves it.
+router.get('/feedback', feedbackController.listAll);
+router.patch('/feedback/:id', feedbackController.setStatus);
+router.delete('/feedback/:id', feedbackController.remove);
 router.put('/pricing', adminController.setPricing);
 
 // Payment methods (which options the checkout offers)

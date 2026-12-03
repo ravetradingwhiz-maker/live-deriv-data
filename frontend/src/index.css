@@ -608,3 +608,29 @@
 .app-figure {
     font-size: clamp(1.05rem, 4.9vw, 1.875rem);
 }
+
+/**
+ * The feedback strip's crossfade.
+ *
+ * A fade and not a slide: the entries are recent, not ordered, so sliding
+ * would imply a position along a sequence that does not exist. Opacity only,
+ * so it composites.
+ */
+.feedback-fade {
+    animation: feedback-fade 0.45s ease-out both;
+}
+
+@keyframes feedback-fade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .feedback-fade {
+        animation: none;
+    }
+}

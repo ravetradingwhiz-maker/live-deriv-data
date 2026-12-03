@@ -46,6 +46,7 @@ app.use('/api/profile', require('./Routes/profile'));
 app.use('/api/admin', require('./Routes/admin'));
 app.use('/api/settings', require('./Routes/settings'));
 app.use('/api/printer', require('./Routes/printer'));
+app.use('/api/feedback', require('./Routes/feedback'));
 
 // Seed the admin allow-list so auto-detection recognises the admins out of the
 // box. Idempotent — queued behind the mongoose connection, safe on every boot.

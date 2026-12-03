@@ -1,22 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink } from 'react-router-dom';
-import {
-    BarChart3,
-    CreditCard,
-    Globe,
-    KeyRound,
-    Menu,
-    Printer,
-    Settings2,
-    SlidersHorizontal,
-    ShieldCheck,
-    Smartphone,
-    Tag,
-    Users,
-    Wallet,
-    X,
-} from 'lucide-react';
+import { BarChart3, CreditCard, Globe, KeyRound, Menu, MessageSquare, Printer, Settings2, ShieldCheck, SlidersHorizontal, Smartphone, Tag, Users, Wallet, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAdminOptional } from '@/context/AdminContext';
 
@@ -43,6 +28,7 @@ export const ADMIN_PAGES: AdminPage[] = [
     { to: '/app/admin/tokens', label: 'Tokens', icon: KeyRound, color: 'text-amber-400' },
     { to: '/app/admin/sites-config', label: 'Sites Config', icon: Settings2, color: 'text-violet-400' },
     { to: '/app/admin/settings', label: 'Settings', icon: SlidersHorizontal, color: 'text-sky-400' },
+    { to: '/app/admin/feedback', label: 'Feedback', icon: MessageSquare, color: 'text-cyan-300' },
 ];
 
 /**

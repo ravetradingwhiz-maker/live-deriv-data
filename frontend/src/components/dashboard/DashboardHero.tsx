@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import FeedbackModal from '@/components/dashboard/FeedbackModal';
+import { submitFeedback } from '@/services/feedback-api';
 import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 import { ArrowRight, Crown, Pencil, Target } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -46,6 +48,7 @@ const DashboardHero = ({ reward }: DashboardHeroProps) => {
         error: nicknameError,
     } = useNickname(activeLoginId);
     const [editingNickname, setEditingNickname] = useState(false);
+    const [feedbackOpen, setFeedbackOpen] = useState(false);
 
     // What the user is called anywhere a name is shown: their own, falling back
     // to the account number, which always exists.
@@ -147,15 +150,27 @@ const DashboardHero = ({ reward }: DashboardHeroProps) => {
                         reference draws it. The desktop mockup put this button
                         in amber; amber is kept for the reward actions, which
                         are the gold things on this screen. */}
-                    <Link
-                        to='/app/trade-pilot-free'
-                        className='mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-300 to-cyan-500 py-1.5 pl-5 pr-1.5 text-sm font-bold text-[#06141a] shadow-[0_2px_14px_rgba(34,211,238,0.35)] transition-all hover:from-cyan-200 hover:to-cyan-400'
-                    >
-                        Start Trading
-                        <span className='flex h-7 w-7 items-center justify-center rounded-full bg-[#06141a]/15'>
-                            <ArrowRight size={15} />
-                        </span>
-                    </Link>
+                    <div className='mt-5 flex flex-wrap items-center gap-2.5'>
+                        <Link
+                            to='/app/trade-pilot-free'
+                            className='inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-300 to-cyan-500 py-1.5 pl-5 pr-1.5 text-sm font-bold text-[#06141a] shadow-[0_2px_14px_rgba(34,211,238,0.35)] transition-all hover:from-cyan-200 hover:to-cyan-400'
+                        >
+                            Start Trading
+                            <span className='flex h-7 w-7 items-center justify-center rounded-full bg-[#06141a]/15'>
+                                <ArrowRight size={15} />
+                            </span>
+                        </Link>
+
+                        {/* Outlined, not filled: it sits beside the screen's
+                            primary action and should not compete with it. */}
+                        <button
+                            type='button'
+                            onClick={() => setFeedbackOpen(true)}
+                            className='inline-flex items-center rounded-full border border-cyan-700 px-5 py-2 text-sm font-bold text-cyan-200 transition-colors hover:border-cyan-400 hover:text-cyan-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400'
+                        >
+                            Leave Feedback
+                        </button>
+                    </div>
                 </div>
 
                 {/* Middle — the robot, lit from below. */}
@@ -275,6 +290,15 @@ const DashboardHero = ({ reward }: DashboardHeroProps) => {
             )}
 
             {reward?.grant && <RewardClaimedModal grant={reward.grant} onClose={reward.dismissGrant} />}
+
+            <FeedbackModal
+                open={feedbackOpen}
+                onClose={() => setFeedbackOpen(false)}
+                onSubmit={(rating, body) => {
+                    if (!activeLoginId) throw new Error('Sign in to leave feedback.');
+                    return submitFeedback(activeLoginId, rating, body).then(() => undefined);
+                }}
+            />
             </section>
         </div>
     );
