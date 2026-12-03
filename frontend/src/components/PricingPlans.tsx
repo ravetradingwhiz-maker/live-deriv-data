@@ -25,7 +25,7 @@ const TIER_RANK: Record<Tier, number> = { alpha: 1, quantum: 2, apex: 3 };
 
 // Pre-filled enquiry link for the support card.
 const TELEGRAM_URL =
-    'https://t.me/live_deriv?text=Hello%2C%20I%27ve%20seen%20your%20trading%20videos%20and%20I%27m%20interested%20in%20buying%20your%20software%20and%20joining%20your%20mentorship.%20What%27s%20the%20price%20and%20how%20do%20I%20get%20started%3F';
+    'https://t.me/cslivederivdataanalysis?text=Hello%2C%20I%27ve%20seen%20your%20trading%20videos%20and%20I%27m%20interested%20in%20buying%20your%20software%20and%20joining%20your%20mentorship.%20What%27s%20the%20price%20and%20how%20do%20I%20get%20started%3F';
 
 /**
  * The pill beside the plan name. Solid for the two we push, outlined for the
