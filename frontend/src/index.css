@@ -609,28 +609,20 @@
     font-size: clamp(1.05rem, 4.9vw, 1.875rem);
 }
 
+
 /**
- * The feedback strip's crossfade.
+ * A scroller with no visible scrollbar.
  *
- * A fade and not a slide: the entries are recent, not ordered, so sliding
- * would imply a position along a sequence that does not exist. Opacity only,
- * so it composites.
+ * The feedback strip is paged by snap points and dots, so a scrollbar under it
+ * would be a second, uglier set of controls for the same thing. It still
+ * scrolls by drag, swipe, shift-wheel and arrow key — only the bar is hidden,
+ * never the ability.
  */
-.feedback-fade {
-    animation: feedback-fade 0.45s ease-out both;
+.no-scrollbar {
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* old Edge */
 }
 
-@keyframes feedback-fade {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .feedback-fade {
-        animation: none;
-    }
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
 }
