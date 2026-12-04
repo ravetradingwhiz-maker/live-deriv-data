@@ -202,12 +202,22 @@ export const nextDiffersStake = (state: DiffersState, baseStake: number, recover
 /**
  * The round to place next, or null when there is nothing to act on yet —
  * either no market is streaming, or an armed ladder is still waiting.
+ *
+ * `waitForConditions` is what the first rung's wait hangs on, and it is off at
+ * high risk. The wait is a genuinely open-ended one, which is easy to
+ * underestimate: the two-odd ending arrives about one tick in four, but the
+ * even-dominance half is an average over five hundred of them and therefore
+ * drifts rather than flickers. A pinned market that is odd-leaning when the
+ * ladder opens can stay odd-leaning for hundreds of ticks, and the rung sits
+ * out every one of them. The printer can afford that because it has an hour to
+ * fill and no one watching; a session in front of someone cannot.
  */
 export const chooseDiffersRound = (
     windows: Record<string, number[]>,
     state: DiffersState,
     baseStake: number,
-    recoveryStart: number
+    recoveryStart: number,
+    waitForConditions = true
 ): DiffersRound | null => {
     // A deficit carried from earlier losses replaces the base round with the
     // ladder until it is paid off.
@@ -225,8 +235,10 @@ export const chooseDiffersRound = (
 
         /* Both halves of the wait, on the pinned market: the two-odd ending
            that was already here, and the wider read that evens are ahead over
-           the last few hundred ticks. Only the first rung waits. */
-        if (state.waitArmed) {
+           the last few hundred ticks. Only the first rung waits, and only when
+           the risk level asks for conditions at all — see `waitForConditions`
+           below. */
+        if (state.waitArmed && waitForConditions) {
             if (!endsWithTwoOdd(market.digits)) return null;
             if (!evensDominate(market.digits)) return null;
         }

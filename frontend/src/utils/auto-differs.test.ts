@@ -126,6 +126,21 @@ describe('entering recovery', () => {
         expect(chooseDiffersRound({ ...WINDOWS, [base.symbol]: oddTail }, state, 1, 6)).toBeNull();
     });
 
+    it('skips the wait entirely at high risk', () => {
+        const state = freshDiffersState();
+        const base = chooseDiffersRound(WINDOWS, state, 1, 6)!;
+        place(state, base, -1);
+
+        /* Nothing is ready: no market ends on two odd digits. The wait is what
+           held this round, and at high risk there is no wait. */
+        expect(chooseDiffersRound(WINDOWS, state, 1, 6, true)).toBeNull();
+
+        const rung = chooseDiffersRound(WINDOWS, state, 1, 6, false);
+        expect(rung?.contract_type).toBe('DIGITEVEN');
+        expect(rung?.symbol).toBe(base.symbol);
+        expect(rung?.stake).toBe(6);
+    });
+
     it('waits on the pinned market alone, not on whichever market is ready', () => {
         const state = freshDiffersState();
         const base = chooseDiffersRound(WINDOWS, state, 1, 6)!;

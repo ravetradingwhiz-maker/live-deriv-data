@@ -171,9 +171,15 @@ const TradePilotFree = () => {
     // Only Differs runs a ladder, so only Differs shows its opening rung.
     const isDiffers = strategy === 'differs_printer';
 
+    /* Differs always runs on High.
+       Derived rather than written into `risk`, so picking another strategy
+       hands the selector straight back to whatever the user had chosen — a
+       setState would have overwritten it and left High behind. */
+    const effectiveRisk: RiskLevel = isDiffers ? 'high' : risk;
+
     const config = useMemo(
-        () => ({ strategy, risk, symbol, stake, profitTarget, maxLoss, currency, recoveryStart }),
-        [strategy, risk, symbol, stake, profitTarget, maxLoss, currency, recoveryStart]
+        () => ({ strategy, risk: effectiveRisk, symbol, stake, profitTarget, maxLoss, currency, recoveryStart }),
+        [strategy, effectiveRisk, symbol, stake, profitTarget, maxLoss, currency, recoveryStart]
     );
 
     const { ticksReady, isRunning, status, stats, sessionResult, clearSessionResult, start, stop } =
@@ -259,7 +265,7 @@ const TradePilotFree = () => {
                         <span className='text-xs font-medium text-slate-400'>Risk level</span>
                         <Segmented
                             options={RISKS}
-                            value={risk}
+                            value={effectiveRisk}
                             onChange={setRisk}
                             disabled={isRunning || autoMarket}
                         />

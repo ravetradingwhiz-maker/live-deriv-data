@@ -734,7 +734,8 @@ export const useNexoraBot = (config: NexoraConfig) => {
                 windowsRef.current,
                 differsRef.current,
                 cfg.stake,
-                cfg.recoveryStart ?? DEFAULT_RECOVERY_START
+                cfg.recoveryStart ?? DEFAULT_RECOVERY_START,
+                cfg.risk !== 'high'
             );
             setSignal(round ? differsSignalOf(round) : null);
         } else {
@@ -1064,7 +1065,8 @@ export const useNexoraBot = (config: NexoraConfig) => {
                 windowsRef.current,
                 differsRef.current,
                 cfg.stake,
-                cfg.recoveryStart ?? DEFAULT_RECOVERY_START
+                cfg.recoveryStart ?? DEFAULT_RECOVERY_START,
+                cfg.risk !== 'high'
             );
             if (!round) return;
             if (differsWouldBreachMaxLoss(netRef.current, cfg.maxLoss, round)) {
