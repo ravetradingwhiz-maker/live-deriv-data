@@ -1017,9 +1017,13 @@ export const useNexoraBot = (config: NexoraConfig) => {
     const maybeTrade = useCallback(() => {
         if (!runningRef.current || inFlightRef.current) return;
         const q = quotesRef.current;
-        if (q.length < 18) return; // warm-up window
         const cfg = cfgRef.current;
         const strat = cfg.strategy;
+        /* Warm-up on the selected symbol, for the strategies that model it. A
+           self-scanning one does not read this window at all — it has its own
+           per-market floor inside the scan — so waiting on a feed it never
+           trades would hold it up for nothing. */
+        if (q.length < 18 && !isSelfScanning(strat)) return;
 
         let pick: NexoraSignal | null = null;
         if (isPremiumStrategy(strat)) {
@@ -1107,6 +1111,13 @@ export const useNexoraBot = (config: NexoraConfig) => {
         if (!pick) return;
         void placeTrade(pick);
     }, [placeTrade, stopInternal]);
+
+    /* Held in a ref so the multi-market feed below can prompt a decision
+       without taking `maybeTrade` as a dependency — it is a new closure on most
+       renders, and depending on it would tear down and reopen five tick
+       subscriptions every time. */
+    const maybeTradeRef = useRef(maybeTrade);
+    maybeTradeRef.current = maybeTrade;
 
     const handleTick = useCallback(
         (msg: any) => {
@@ -1222,6 +1233,16 @@ export const useNexoraBot = (config: NexoraConfig) => {
                                 const window = (windowsRef.current[symbol] ??= []);
                                 window.push(Number(msg.tick.quote));
                                 if (window.length > 600) window.shift();
+                                /* A self-scanning strategy trades THESE markets,
+                                   so these are the ticks it should decide on.
+                                   It used to decide only when the selected
+                                   symbol ticked — a market it never buys on,
+                                   left in a selector it cannot even use — which
+                                   paced it at that market's tick rate and ran it
+                                   at half speed behind a 2-second index. The
+                                   in-flight guard inside makes the extra calls
+                                   no-ops while a round is live. */
+                                maybeTradeRef.current();
                             }
                         },
                     });

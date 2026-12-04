@@ -254,11 +254,17 @@ export const chooseDiffersRound = (
 
     /* Base round: the market whose rarest digit is rarest of all. Consecutive
        base rounds never reuse a market, so a session spreads instead of
-       stacking on one. */
-    const markets = usableMarkets(windows, state.lastSymbol);
-    if (!markets.length) return null;
+       stacking on one.
 
-    const pick = markets
+       Spreading is a preference, though, not a rule worth stalling for. When
+       the market just traded is the only one streaming, excluding it leaves
+       nothing to trade and the strategy waits for a second feed that may never
+       arrive — so the exclusion is dropped rather than the round. */
+    const markets = usableMarkets(windows, state.lastSymbol);
+    const pool = markets.length ? markets : usableMarkets(windows);
+    if (!pool.length) return null;
+
+    const pick = pool
         .map(market => ({ market, ...rarestDigit(market.digits) }))
         .reduce((a, b) => (b.share < a.share ? b : a));
 

@@ -72,6 +72,18 @@ describe('the base round', () => {
         expect(chooseDiffersRound(WINDOWS, state, 1, 6)?.symbol).not.toBe(first.symbol);
     });
 
+    it('reuses the market it just traded rather than stalling when it is the only one', () => {
+        const only = { '1HZ100V': evenLeaning() };
+        const state = freshDiffersState();
+        const first = chooseDiffersRound(only, state, 1, 6)!;
+        expect(first.symbol).toBe('1HZ100V');
+        markDiffersPlaced(state, first);
+
+        /* The exclusion would leave nothing to trade, so it is dropped. Waiting
+           on a second feed that is not coming is worse than repeating a market. */
+        expect(chooseDiffersRound(only, state, 1, 6)?.symbol).toBe('1HZ100V');
+    });
+
     it('holds when nothing is streaming enough history', () => {
         expect(chooseDiffersRound({ '1HZ10V': marketOf([1, 2, 3]) }, freshDiffersState(), 1, 6)).toBeNull();
     });
