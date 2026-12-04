@@ -33,6 +33,15 @@ import {
     SMART_AI_MARKETS,
     type SmartAiRound,
 } from '@/utils/smart-ai';
+import {
+    chooseDiffersRound,
+    freshDiffersState,
+    markDiffersPlaced,
+    settleDiffersRound,
+    wouldBreachMaxLoss as differsWouldBreachMaxLoss,
+    DIFFERS_MARKETS,
+    type DiffersRound,
+} from '@/utils/auto-differs';
 import { useAdminOptional } from '@/context/AdminContext';
 import { usePortfolioOptional } from '@/context/PortfolioContext';
 import {
@@ -56,8 +65,23 @@ export type NexoraPremiumStrategy = 'matches_printer' | 'over8_killer' | 'tickst
 /** Multi-leg strategies: one decision, several contracts bought together. */
 export type NexoraCombo = 'over2_under7';
 
-export type NexoraStrategy = NexoraFamily | NexoraCombo | 'mix' | 'smart_ai' | NexoraPremiumStrategy;
+export type NexoraStrategy =
+    | NexoraFamily
+    | NexoraCombo
+    | 'mix'
+    | 'smart_ai'
+    | 'differs_printer'
+    | NexoraPremiumStrategy;
 export type RiskLevel = 'low' | 'medium' | 'high';
+
+/**
+ * Strategies that scan the 1-second markets themselves rather than modelling
+ * the selected one, and which therefore own their market, their stake and
+ * their recovery. They are routed out before the family models are evaluated,
+ * and they are what the multi-market tick feed exists for.
+ */
+const SELF_SCANNING = new Set<NexoraStrategy>(['smart_ai', 'differs_printer']);
+export const isSelfScanning = (s: NexoraStrategy): boolean => SELF_SCANNING.has(s);
 
 const PREMIUM_SET = new Set<NexoraStrategy>(['matches_printer', 'over8_killer', 'tickstrike_pro', 'auto_switcher']);
 export const isPremiumStrategy = (s: NexoraStrategy): s is NexoraPremiumStrategy => PREMIUM_SET.has(s);
@@ -72,7 +96,19 @@ export interface NexoraConfig {
     currency: string;
     /** Families that `mix` / `smart_ai` may choose from (default: EO + RF). */
     families?: NexoraFamily[];
+    /**
+     * The opening rung of the Differs recovery ladder.
+     *
+     * Its own setting rather than a multiple of the stake, because Differs
+     * stakes are sized so one win is worth having and the Even only has to
+     * cover the deficit — see `utils/auto-differs.ts`. Read by that strategy
+     * alone; every other one ignores it.
+     */
+    recoveryStart?: number;
 }
+
+/** Fallback opening rung when the caller does not set one. */
+const DEFAULT_RECOVERY_START = 1;
 
 const DEFAULT_FAMILIES: NexoraFamily[] = ['even_odd', 'rise_fall'];
 
@@ -123,6 +159,8 @@ export interface NexoraSignal {
     stake?: number;
     /** Set on a Smart AI round, which owns its own market, stake and recovery. */
     smart?: SmartAiRound;
+    /** Set on a Differs round, which likewise owns its market, stake and ladder. */
+    differs?: DiffersRound;
     /**
      * Several contracts bought on the same tick, for a combo strategy.
      *
@@ -488,7 +526,7 @@ const premiumSignal = (
  * the selected one, so it is built straight from the round it would place.
  */
 const currentSignal = (
-    strategy: Exclude<NexoraStrategy, 'smart_ai'>,
+    strategy: Exclude<NexoraStrategy, 'smart_ai' | 'differs_printer'>,
     quotes: number[],
     decimals: number,
     risk: RiskLevel,
@@ -520,6 +558,24 @@ const smartSignalOf = (round: SmartAiRound): NexoraSignal => ({
     symbol: round.symbol,
     stake: round.stake,
     smart: round,
+});
+
+/** Presents a Differs round the way the rest of the hook expects a signal. */
+const differsSignalOf = (round: DiffersRound): NexoraSignal => ({
+    family: 'differs_printer',
+    contract_type: round.contract_type,
+    label: round.label,
+    predictionText: round.isRecovery ? 'Recovering — last digit even' : `Next digit ≠ ${round.barrier}`,
+    // The real odds, not a model output: 9 digits in 10 for a Differs, 5 in 10
+    // for the Even that recovers it.
+    conf: round.isRecovery ? 0.5 : 0.9,
+    passes: true,
+    strength: 1,
+    barrier: round.barrier,
+    duration: 1,
+    symbol: round.symbol,
+    stake: round.stake,
+    differs: round,
 });
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -595,6 +651,7 @@ export const useNexoraBot = (config: NexoraConfig) => {
     // symbol rather than the single one the family models read.
     const windowsRef = useRef<Record<string, number[]>>({});
     const smartRef = useRef(freshSmartAiState());
+    const differsRef = useRef(freshDiffersState());
     const decimalsRef = useRef(2);
     const cfgRef = useRef(config);
     cfgRef.current = config;
@@ -672,6 +729,14 @@ export const useNexoraBot = (config: NexoraConfig) => {
         if (cfg.strategy === 'smart_ai') {
             const round = chooseSmartAiRound(windowsRef.current, smartRef.current, cfg.stake);
             setSignal(round ? smartSignalOf(round) : null);
+        } else if (cfg.strategy === 'differs_printer') {
+            const round = chooseDiffersRound(
+                windowsRef.current,
+                differsRef.current,
+                cfg.stake,
+                cfg.recoveryStart ?? DEFAULT_RECOVERY_START
+            );
+            setSignal(round ? differsSignalOf(round) : null);
         } else {
             setSignal(currentSignal(cfg.strategy, q, dec, cfg.risk, cfg.families ?? DEFAULT_FAMILIES));
         }
@@ -695,6 +760,7 @@ export const useNexoraBot = (config: NexoraConfig) => {
             });
             inFlightRef.current = false;
             if (sig.smart) settleSmartAiRound(smartRef.current, sig.smart, profit);
+            if (sig.differs) settleDiffersRound(differsRef.current, profit);
 
             const cfg = cfgRef.current;
             if (netRef.current >= cfg.profitTarget) {
@@ -839,6 +905,7 @@ export const useNexoraBot = (config: NexoraConfig) => {
                 }
 
                 if (sig.smart) markSmartAiPlaced(smartRef.current, sig.smart);
+                if (sig.differs) markDiffersPlaced(differsRef.current, sig.differs);
                 const settleMs = duration * 1000 + 400 + Math.random() * 400;
                 setTimeout(() => {
                     /* Built from the verdict, not read off the feed. A digit
@@ -918,6 +985,7 @@ export const useNexoraBot = (config: NexoraConfig) => {
             }
 
             if (sig.smart) markSmartAiPlaced(smartRef.current, sig.smart);
+            if (sig.differs) markDiffersPlaced(differsRef.current, sig.differs);
 
             /* The round settles only once every leg has. A combo's legs net off
                against each other, so reporting the first one to come back would
@@ -980,6 +1048,30 @@ export const useNexoraBot = (config: NexoraConfig) => {
                 return;
             }
             void placeTrade(smartSignalOf(round));
+            return;
+        }
+
+        /* Differs scans its own markets and runs the printer's ladder, so it is
+           routed out here too. A null round means nothing is streaming yet, or
+           a fresh ladder is still waiting on its pinned market — either way,
+           hold and look again on the next tick.
+
+           The ladder is uncapped, so this guard is the only thing standing
+           between a deep rung and an account: it is checked against the round's
+           worst case BEFORE the buy, not only after it settles. */
+        if (strat === 'differs_printer') {
+            const round = chooseDiffersRound(
+                windowsRef.current,
+                differsRef.current,
+                cfg.stake,
+                cfg.recoveryStart ?? DEFAULT_RECOVERY_START
+            );
+            if (!round) return;
+            if (differsWouldBreachMaxLoss(netRef.current, cfg.maxLoss, round)) {
+                stopInternal('maxloss');
+                return;
+            }
+            void placeTrade(differsSignalOf(round));
             return;
         }
 
@@ -1095,22 +1187,26 @@ export const useNexoraBot = (config: NexoraConfig) => {
     }, [config.symbol]);
 
     /**
-     * Smart AI ranks five markets against each other, so it needs all five
-     * streaming, not just the selected one.
+     * A self-scanning strategy ranks five markets against each other, so it
+     * needs all five streaming, not just the selected one.
+     *
+     * Smart AI and Differs trade the same 1-second family, so one feed serves
+     * both; the union is taken rather than either list so adding a strategy on
+     * a different set of markets cannot silently leave it unfed.
      *
      * The selected symbol is deliberately skipped — the feed above already
      * covers it and mirrors it into the same window store. Asking for it twice
      * would be a second identical subscription on one connection, which Deriv
      * refuses outright (`AlreadySubscribed`).
      */
-    const isSmart = config.strategy === 'smart_ai';
+    const scansMarkets = isSelfScanning(config.strategy);
     useEffect(() => {
-        if (!isSmart) return;
+        if (!scansMarkets) return;
         let active = true;
         const subs: Subscription[] = [];
 
         (async () => {
-            for (const symbol of SMART_AI_MARKETS) {
+            for (const symbol of new Set([...SMART_AI_MARKETS, ...DIFFERS_MARKETS])) {
                 if (symbol === config.symbol) continue;
                 try {
                     const sub = await subscribeTicks({
@@ -1141,7 +1237,7 @@ export const useNexoraBot = (config: NexoraConfig) => {
             subs.forEach(sub => sub.forget());
             windowsRef.current = {};
         };
-    }, [isSmart, config.symbol]);
+    }, [scansMarkets, config.symbol]);
 
     // Tear down on unmount.
     useEffect(
@@ -1158,6 +1254,7 @@ export const useNexoraBot = (config: NexoraConfig) => {
         mixTurnRef.current = 0;
         mixWaitRef.current = 0;
         smartRef.current = freshSmartAiState();
+        differsRef.current = freshDiffersState();
         statsRef.current = { netProfit: 0, trades: 0, wins: 0, losses: 0 };
         setStats({ ...statsRef.current });
         setJournal([]);
